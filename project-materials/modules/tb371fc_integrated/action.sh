@@ -1,7 +1,7 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
-COMP="$MODDIR/components"
-echo 'TB371FC R8 整合维护与兼容修复 1.4.1'
+version=$(sed -n 's/^version=//p' "$MODDIR/module.prop" | head -1)
+echo "TB371FC R8 整合维护与兼容修复 $version"
 echo "integrated=$(getprop sys.tb371fc.integrated)"
 echo "battery=$(getprop sys.tb371fc.integrated.battery) $(cat /dev/tb371fc_battery_stats/status 2>/dev/null || true)"
 echo "account=$(getprop sys.tb371fc.account_compat)"
@@ -12,7 +12,6 @@ echo "speaker=$(getprop init.svc.tb371fc-speaker-rotation)"
 echo "hall=$(getprop init.svc.tb371fc-hall-cover)"
 echo "kernel=$(uname -r)"
 
-echo "PPS实验未自动启用；检查条件：su -c 'sh $COMP/tb371fc_pps_temp_test/run-test.sh --check'"
 echo "自动内核更新日志：/data/adb/tb371fc-integrated/kernel-auto/status.log"
 echo "恢复旧独立模块：su -c 'sh $MODDIR/tools/rollback-migration.sh --modules-dir /data/adb/modules --state-dir /data/adb/tb371fc-integrated/migration-v1'"
 

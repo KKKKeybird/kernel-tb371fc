@@ -16,6 +16,10 @@ for extra in tb371fc_touch_direction tb371fc_pen_icon tb371fc_geq_guard; do
     fi
 done
 
+if [ -d /dev/tb371fc_pps_temp_probe ]; then
+    su -M -c "sh '$MODDIR/tools/rollback-legacy-pps.sh'" || exit 1
+fi
+
 BB=/data/adb/ksu/bin/busybox
 STATE=/data/adb/tb371fc-integrated/migration-v1
 if [ -f "$STATE/newly-disabled.txt" ] && [ -x "$MODDIR/tools/rollback-migration.sh" ]; then
@@ -27,9 +31,6 @@ if [ -x "$COMP/tb371fc_stock_charge/service.sh" ]; then
 fi
 if [ -x "$COMP/tb371fc_battery_stats/daemon.sh" ]; then
     sh "$COMP/tb371fc_battery_stats/daemon.sh" --stop
-fi
-if [ -e /dev/tb371fc_pps_temp_probe ] && [ -x "$COMP/tb371fc_pps_temp_test/rollback.sh" ]; then
-    su -M -c "sh '$COMP/tb371fc_pps_temp_test/rollback.sh'"
 fi
 for spec in \
     "/system_ext/priv-app/RtMiCloudSDK/RtMiCloudSDK.apk:$COMP/tb371fc_account_compat/payload/RtMiCloudSDK.apk" \

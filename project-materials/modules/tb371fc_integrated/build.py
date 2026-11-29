@@ -19,7 +19,6 @@ REFERENCE_MEMBERS = (
     'components/tb371fc_account_compat/payload/RtMiCloudSDK.apk',
     'components/tb371fc_split_compat/payload/MiuiSystemUI.apk',
     'components/tb371fc_split_compat/payload/MiuiSystemUI.patch.json',
-    'components/tb371fc_pps_temp_test/hvdcp_opti.temp-chain-v3-test',
     'components/tb371fc_stock_charge/payload/classes3.dex',
 )
 
@@ -60,10 +59,7 @@ with tempfile.TemporaryDirectory(prefix="tb371fc-integrated-") as temporary:
             info = zipfile.ZipInfo(relative, (2026, 11, 14, 0, 0, 0))
             info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
-            executable = (
-                path.suffix in {".sh", ".py"}
-                or relative == "components/tb371fc_pps_temp_test/hvdcp_opti.temp-chain-v3-test"
-            )
+            executable = path.suffix in {".sh", ".py"}
             info.external_attr = (stat.S_IFREG | (0o755 if executable else 0o644)) << 16
             archive.writestr(info, path.read_bytes())
 

@@ -39,7 +39,6 @@ check_sha "$COMP/tb371fc_account_compat/payload/RtMiCloudSDK.apk" 5cdedef6cf6982
 check_sha "$COMP/tb371fc_split_compat/payload/MiuiSystemUI.apk" 0b243aebb7efe8f5655dbe467d61e0def5fc502005be508028857fa3d57089da
 check_sha "$COMP/tb371fc_geq_guard/payload/classes.dex" a4e5ca4f1b78712d90e8d1e61b8b91c06cdfe3c41eca84af9bb441d985927f1e
 check_sha "$COMP/tb371fc_geq_guard/apk-patcher.jar" b500ed72ed0f7fdc4e3024e981f038136a718de00536983e8b27631ac30d1018
-check_sha "$COMP/tb371fc_pps_temp_test/hvdcp_opti.temp-chain-v3-test" c4f7c8921cef1897fa3bcc5134251a4a35887262c31510da5ae093d35f700285
 check_sha "$MODPATH/system/etc/tb371fc/core/pen_bridge/supervisor.sh" fa8aa51bd5544f608c4f6b3b63f9e6abf7cca459dfdebe96c8ea5dd6e1b6cd42
 check_sha "$MODPATH/system/etc/tb371fc/core/speaker_rotation/rotation.jar" 9f81e6dfc84dd22704d5f8fbded0570a3def3ea16f366073f5f30969c97e8dea
 check_sha "$MODPATH/system/etc/tb371fc/core/speaker_rotation/supervisor.sh" 61f38ba48bb3a0045d8d306df5b3a8cd445fab4c9d4adc0c84e20dee9440cd69
@@ -130,8 +129,7 @@ if [ -d /dev/tb371fc_battery_stats ]; then
     STOPPED_BAT=1
 fi
 if [ -d /dev/tb371fc_pps_temp_probe ]; then
-    [ -f /data/adb/modules/tb371fc_pps_temp_test/rollback.sh ] || abort '! Existing PPS runtime has no recoverable owner'
-    su -M -c "sh '/data/adb/modules/tb371fc_pps_temp_test/rollback.sh'" || abort '! Existing PPS experiment did not roll back'
+    su -M -c "sh '$MODPATH/tools/rollback-legacy-pps.sh'" || abort '! Existing PPS experiment did not roll back'
 fi
 if [ -d /dev/tb371fc_geq_guard ] &&
    [ -f /data/adb/modules/tb371fc_integrated/components/tb371fc_geq_guard/service.sh ]; then
@@ -172,7 +170,7 @@ ui_print '- WPS will clear existing CUPS logs once and enable 1 MiB rotation'
 
 for file in \
     "$MODPATH/customize.sh" "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" \
-    "$MODPATH/action.sh" "$MODPATH/uninstall.sh" "$MODPATH/run-pps.sh" \
+    "$MODPATH/action.sh" "$MODPATH/uninstall.sh" "$MODPATH/tools/rollback-legacy-pps.sh" \
     "$MODPATH/run-kernel.sh" "$MODPATH/kernel-auto.sh" "$MODPATH/tools/migration.sh" \
     "$MODPATH/tools/rollback-migration.sh" \
     "$COMP/tb371fc_touch_direction/service.sh" \
@@ -184,8 +182,6 @@ for file in \
     "$COMP/tb371fc_pen_lockfix/service.sh" \
     "$COMP/tb371fc_battery_stats/service.sh" "$COMP/tb371fc_battery_stats/daemon.sh" \
     "$COMP/tb371fc_battery_stats/gauge.sh" \
-    "$COMP/tb371fc_pps_temp_test/action.sh" "$COMP/tb371fc_pps_temp_test/run-test.sh" \
-    "$COMP/tb371fc_pps_temp_test/rollback.sh" \
     "$COMP/tb371fc_system_compat/service.sh" \
     "$COMP/tb371fc_stock_charge/service.sh" "$COMP/tb371fc_stock_charge/supervisor.sh" \
     "$COMP/tb371fc_stock_charge/rollback.sh" "$COMP/tb371fc_stock_charge/action.sh" \
@@ -201,7 +197,6 @@ done
 for file in \
     "$COMP/tb371fc_account_compat/payload/RtMiCloudSDK.apk" \
     "$COMP/tb371fc_split_compat/payload/MiuiSystemUI.apk" \
-    "$COMP/tb371fc_pps_temp_test/hvdcp_opti.temp-chain-v3-test" \
     "$COMP/tb371fc_geq_guard/payload/classes.dex" \
     "$COMP/tb371fc_geq_guard/payload/classes.sha256" \
     "$COMP/tb371fc_geq_guard/base-apk.sha256" "$COMP/tb371fc_geq_guard/apk-patcher.jar" \
@@ -230,7 +225,6 @@ if [ "$KERNEL_PENDING" = 1 ]; then
 else
     ui_print '- Verified v5 boot detected; no automatic write or reboot'
 fi
-ui_print '- PPS remains manual; supported old boot is updated automatically after install'
 ui_print '- Touch direction and pen icon use events; unsupported Dirac GEQ is hidden safely'
 ui_print '- Dolby DAP and the Lenovo vendor audio calibration remain untouched'
 ui_print '- Reboot to activate the integrated module'
