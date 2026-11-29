@@ -3,6 +3,18 @@
 - 移除早期 PPS 温度实验的手动入口与试验载荷，升级时仍可回退旧版遗留的临时挂载。
 - 保留 v5 内核的正式充电修复。操作页从模块读取实际版本号。
 
+## 安装与验收
+
+1. 适用于本项目 TB371FC HyperOS 3 R8。先把「电池保护」切到 **正常充满**，然后在 BakaSU 更新或覆盖安装整合模块。
+2. 安装提示 `Automatic v5 kernel update queued` 时，保持联网并等待自动重启；提示 `Verified v5 boot detected` 时，安装后手动重启一次。
+3. 回到桌面后，在模块卡片点 **执行** 一次。确认标题为 **1.4.4**，且出现 `integrated=ready`。正式 PPS 修复随 v5 内核生效，无需启用额外实验。
+
+**日常查看只点一次。** 如果显示 `已准备 rollback`，五分钟内再次点击会回退内核。
+
+如果已排队但未自动重启，反馈时请附上 `/data/adb/tb371fc-integrated/kernel-auto/status.log`。如果重启后状态仍为空，附上安装结果和「执行」页面。遇到其他提示可查看完整说明。
+
+[完整安装与排查指南](https://github.com/KKKKeybird/kernel-tb371fc/blob/main/project-materials/modules/tb371fc_integrated/README.md)
+
 # 1.4.3
 
 - 关闭打开 Droidspaces 时自动创建或重建 ROM 预装 ArchNiri 的行为。保留已有容器、Droidspaces 手动导入和 WPS 的按需初始化。
