@@ -12,6 +12,16 @@ owned_ui() {
  [ "$(stat -c '%d:%i' "$T")" = "$(cat "$R/ui_fingerprint" 2>/dev/null)" ]
 }
 if [ -e "$R/owns_vote" ] && [ "$(cat "$B/bp_enable" 2>/dev/null)" = 0 ]; then echo 0 > "$B/charge_disable"; fi
+if [ -r "$R/ui_namespaces" ]; then
+ BB=/data/adb/ksu/bin/busybox
+ expected=$(cat "$R/ui_fingerprint")
+ while read -r apk_pid apk_ns; do
+  [ "$(readlink "/proc/$apk_pid/ns/mnt" 2>/dev/null)" = "$apk_ns" ] || continue
+  [ "$("$BB" nsenter -t "$apk_pid" -m -- stat -c '%d:%i' "$T")" = "$expected" ] || continue
+  "$BB" nsenter -t "$apk_pid" -m -- "$BB" umount -l "$T" || exit 1
+ done < "$R/ui_namespaces"
+ am force-stop com.miui.securitycenter 2>/dev/null || true
+fi
 if owned_ui; then
  am force-stop com.miui.securitycenter
  umount -l "$T" || { echo "$(date) UI rollback failed; retain runtime" >> "$LOG"; exit 1; }

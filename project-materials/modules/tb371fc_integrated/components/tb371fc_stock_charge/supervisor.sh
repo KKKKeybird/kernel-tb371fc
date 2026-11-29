@@ -60,7 +60,15 @@ chcon u:object_r:system_file:s0 "$MODDIR/securitycenter.apk"
 CLASSPATH="$MODDIR/charge-bridge.jar" /system/bin/app_process /system/bin --nice-name=tb371fc-reset-controls ChargeBridge --reset-controls "$MODDIR" "$R" >> "$LOG" 2>&1 || exit 1
 touch "$R/owns_ui"
 stat -c '%d:%i' "$MODDIR/securitycenter.apk" > "$R/ui_fingerprint"
-mount -o bind "$MODDIR/securitycenter.apk" "$TARGET" || exit 1
+. "$MODDIR/../../tools/apk-zygote-namespaces.sh" || exit 1
+BB=/data/adb/ksu/bin/busybox
+apk_pids=$(apk_zygotes "$TARGET") || exit 1
+for apk_pid in $apk_pids; do
+ apk_ns=$(readlink "/proc/$apk_pid/ns/mnt") || exit 1
+ printf '%s %s\n' "$apk_pid" "$apk_ns" >> "$R/ui_namespaces"
+ "$BB" nsenter -t "$apk_pid" -m -- "$BB" mount -o bind,ro "$MODDIR/securitycenter.apk" "$TARGET" || exit 1
+ "$BB" nsenter -t "$apk_pid" -m -- "$BB" cmp -s "$MODDIR/securitycenter.apk" "$TARGET" || exit 1
+done
 am force-stop com.miui.securitycenter
 export CLASSPATH="$MODDIR/charge-bridge.jar"
 /system/bin/app_process /system/bin --nice-name=tb371fc-charge-bridge ChargeBridge "$MODDIR" "$R" >> "$LOG" 2>&1 &

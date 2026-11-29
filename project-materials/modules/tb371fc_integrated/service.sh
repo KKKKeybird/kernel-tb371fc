@@ -16,16 +16,10 @@ if [ -x "$RESETPROP" ] && "$RESETPROP" -n ro.vendor.audio.dolby.dax.support true
 else
     setprop sys.tb371fc.dolby_dax failed
 fi
-BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
-if [ -n "$BOOT_ID" ] && [ "$(cat "$STATE/started-boot" 2>/dev/null)" = "$BOOT_ID" ]; then
-    exit 0
-fi
 LOCK=/dev/tb371fc_integrated.starting
 mkdir -m 700 "$LOCK" 2>/dev/null || exit 0
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT HUP INT TERM
 [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 262144 ] && mv "$LOG" "$LOG.previous"
-echo "$(date '+%F %T') integrated service start" >> "$LOG"
-setprop sys.tb371fc.integrated waiting
 n=0
 while [ "$(getprop sys.boot_completed)" != 1 ] && [ "$n" -lt 180 ]; do
     sleep 2
@@ -35,6 +29,14 @@ done
     setprop sys.tb371fc.integrated boot_timeout
     exit 1
 }
+
+# A framework restart keeps the kernel boot ID but replaces system_server.
+server=$(pidof system_server) || exit 1
+server_start=$(awk '{print $22}' "/proc/$server/stat") || exit 1
+generation="$(cat /proc/sys/kernel/random/boot_id):$server:$server_start"
+[ "$(cat "$STATE/started-boot" 2>/dev/null)" != "$generation" ] || exit 0
+echo "$(date '+%F %T') integrated service start: $generation" >> "$LOG"
+setprop sys.tb371fc.integrated waiting
 
 battery_ready() {
     status=/dev/tb371fc_battery_stats/status
@@ -126,7 +128,7 @@ while [ "$n" -lt 45 ]; do
         done
         [ "$k" -lt 150 ] || setprop sys.tb371fc.integrated degraded
         echo "$(date '+%F %T') battery ready; stock charge started; component states account=$account_state split=$split_state pen=$pen_state" >> "$LOG"
-        [ -n "$BOOT_ID" ] && printf '%s\n' "$BOOT_ID" > "$STATE/started-boot"
+        printf '%s\n' "$generation" > "$STATE/started-boot"
         exit 0
     fi
     sleep 2

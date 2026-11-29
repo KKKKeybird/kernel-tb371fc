@@ -1,3 +1,17 @@
+# 1.4.5
+
+- 修复 BakaSU 软重启时，系统 APK 覆盖可能干扰包管理器扫描，导致商店版小米相册等应用消失的问题。补丁仅挂载在 Zygote 的命名空间，包管理器仍扫描原厂 APK。
+- TB371FC R8 实机验证了 BakaSU 软重启。小米相册 4.3.1.22 保留原 APK 路径，重启前后 376 个应用包名一致，整合服务重新达到 `ready`。其他框架重启入口未实测。
+- 此版用于防止再次丢失。此前已经被清理的应用需重新安装。
+
+## 安装与验收
+
+1. 在「电池保护」选择 **正常充满**，再用 BakaSU 订阅更新或覆盖安装整合模块。
+2. **首次使用普通「重启」，别选「软重启」。** 安装提示 `Automatic v5 kernel update queued` 时保持联网，等待自动完整重启。显示 `Verified v5 boot detected` 时手动完整重启一次。
+3. 进入桌面后，在 BakaSU 模块卡片点「执行」一次，确认显示 **1.4.5** 和 `integrated=ready`。如果出现 `已准备 rollback`，不要再次点击，除非确实要回退内核。
+
+[完整安装与排查指南](https://github.com/KKKKeybird/kernel-tb371fc/blob/main/project-materials/modules/tb371fc_integrated/README.md)
+
 # 1.4.4
 
 - 移除早期 PPS 温度实验的手动入口与试验载荷，升级时仍可回退旧版遗留的临时挂载。

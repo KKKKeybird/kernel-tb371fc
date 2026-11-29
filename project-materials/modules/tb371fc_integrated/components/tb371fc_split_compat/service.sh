@@ -48,7 +48,9 @@ rm -f "$HEALTHY" "$FAILURE"
 printf '%s\n' "$!" >"$STATE/watchdog.pid"
 
 mounted=0
-for pid in 1 $("$BB" pidof zygote64 2>/dev/null) $("$BB" pidof zygote 2>/dev/null); do
+. "$MODDIR/../../tools/apk-zygote-namespaces.sh" || exit 1
+apk_pids=$(apk_zygotes "$TARGET") || { echo 'No isolated Zygote mount namespaces'; exit 1; }
+for pid in $apk_pids; do
   [ -d "/proc/$pid" ] || continue
   if "$BB" nsenter -t "$pid" -m -- "$BB" cmp -s "$PATCH" "$TARGET"; then
     mounted=1

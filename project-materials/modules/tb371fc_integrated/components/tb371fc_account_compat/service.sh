@@ -31,7 +31,9 @@ chcon u:object_r:system_file:s0 "$PATCH" || exit 1
 # PackageManager reads the original system APK at boot. A late read-only bind
 # supplies the guarded library method to subsequently launched app processes.
 pm hide --user 0 com.xiaomi.finddevice || exit 1
-for pid in 1 $(pidof zygote64 2>/dev/null) $(pidof zygote 2>/dev/null); do
+. "$MODDIR/../../tools/apk-zygote-namespaces.sh" || exit 1
+apk_pids=$(apk_zygotes "$TARGET") || { echo 'No isolated Zygote mount namespaces'; exit 1; }
+for pid in $apk_pids; do
   if "$BB" nsenter -t "$pid" -m -- "$BB" cmp -s "$PATCH" "$TARGET"; then
     continue
   fi

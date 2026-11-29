@@ -55,8 +55,10 @@ chmod 0644 "$CACHE/MiSound.apk" || exit 1
 chcon u:object_r:system_file:s0 "$CACHE/MiSound.apk" || exit 1
 stat -c '%d:%i' "$CACHE/MiSound.apk" > "$R/owned-inode"
 : > "$R/namespaces"
-for pid in 1 $("$BB" pidof zygote64) $("$BB" pidof zygote); do
-    [ -d "/proc/$pid" ] || continue
+. "$M/../../tools/apk-zygote-namespaces.sh" || exit 1
+apk_pids=$(apk_zygotes "$APK") || { echo 'No isolated Zygote mount namespaces'; exit 1; }
+for pid in $apk_pids; do
+    [ -d "/proc/$pid" ] || exit 1
     namespace=$(readlink "/proc/$pid/ns/mnt")
     printf '%s %s\n' "$pid" "$namespace" >> "$R/namespaces"
     current=$("$BB" nsenter -t "$pid" -m -- stat -c '%d:%i' "$APK")
