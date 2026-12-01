@@ -10,10 +10,10 @@
 
    | 安装提示 | 接下来怎么做 |
    | --- | --- |
-   | `Automatic v5 kernel update queued` | 保持网络连接，等待自动下载、写入和重启。看到自动重启前，先不要自己重启。 |
-   | `Verified v5 boot detected` | 内核已是 v5。安装完成后选择普通「重启」一次，使新版模块生效。 |
+   | `Automatic v5 ramoops boot update queued` | 保持网络连接，等待自动下载、写入和重启。看到自动重启前，先不要自己重启。 |
+   | `Verified v5 ramoops boot detected` | 已经在使用本版带 ramoops 的 v5 启动镜像。安装完成后选择普通「重启」一次，使新版模块生效。 |
 
-**从 1.4.4 或更早版本升级时，首次必须完整重启。** 已排队更新内核的设备等待自动完整重启。已是 v5 的设备请手动选择普通「重启」。这样会清除旧版留下的全局 APK 挂载。
+**从 1.4.4 或更早版本升级时，首次必须完整重启。** 已排队更新内核的设备等待自动完整重启。已是本版启动镜像的设备请手动选择普通「重启」。这样会清除旧版留下的全局 APK 挂载。
 
 ## 重启后确认
 
@@ -25,6 +25,6 @@
 
 ## 更新失败怎么查
 
-- **没有自动重启。** 先确认安装提示。设备已是 v5 时，手动重启即可。若已排队更新但一直没重启，请在反馈中附上 `/data/adb/tb371fc-integrated/kernel-auto/status` 与 `/data/adb/tb371fc-integrated/kernel-auto/status.log`。
+- **没有自动重启。** 先确认安装提示。设备已是本版启动镜像时，手动重启即可。若已排队更新但一直没重启，请在反馈中附上 `/data/adb/tb371fc-integrated/kernel-auto/status` 与 `/data/adb/tb371fc-integrated/kernel-auto/status.log`。
 - **重启后状态仍为空或显示 `degraded`。** 请附上 BakaSU 的安装结果、重启后「执行」页面，以及能读取到的 `/data/adb/tb371fc-integrated.log`。
 - **确认自动更新失败，且设备仍在旧内核上。** 解决网络或错误提示后，可在操作页发起手动安装。只有看到 `已准备 install` 时才在五分钟内点第二次，确认写入。若提示 boot 哈希不在白名单，请提交反馈，保留当前 boot。

@@ -1,3 +1,18 @@
+# 1.4.6
+
+- 修复内核崩溃留痕。沿用 v5 内核和 ramdisk，将 ramoops 迁到实测可跨暖复位保留的 2 MiB，并启用暖复位。
+- TB371FC R8 实机在测试期间关闭 Qualcomm 下载模式，受控 panic 后经暖复位读回 `dmesg-ramoops-0` 和 `console-ramoops-0`，包括 panic 原因和调用栈。完全断电、固件直接复位等情形仍可能清除 RAM。发布版保留设备原有的下载模式和 panic 超时策略。
+- 保留 1.4.5 的软重启修复。更新器校验目标内存范围、备份活动槽 boot，再校验写入结果。
+
+## 安装与验收
+
+1. 在「电池保护」选择 **正常充满**，用 BakaSU 订阅更新整合模块。
+2. 显示 `Automatic v5 ramoops boot update queued` 时保持联网并等待自动重启。显示 `Verified v5 ramoops boot detected` 时，手动选择普通「重启」。首次更新期间请勿软重启。
+3. 进入桌面后，模块的「执行」页应显示 **1.4.6** 和 `integrated=ready`。查状态只点一次，避免再次点击确认回退。
+4. 遇到内核 panic 并自动重启后，可通过 root 读取 `/sys/fs/pstore/`，优先留存 `dmesg-ramoops-*` 和 `console-ramoops-*`。
+
+[完整安装与排查指南](https://github.com/KKKKeybird/kernel-tb371fc/blob/main/project-materials/modules/tb371fc_integrated/README.md)
+
 # 1.4.5
 
 - 修复 BakaSU 软重启时，系统 APK 覆盖可能干扰包管理器扫描，导致商店版小米相册等应用消失的问题。补丁仅挂载在 Zygote 的命名空间，包管理器仍扫描原厂 APK。

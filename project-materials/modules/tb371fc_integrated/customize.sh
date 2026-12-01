@@ -9,10 +9,15 @@ BOOT_SLOT=$(getprop ro.boot.slot_suffix)
 case "$BOOT_SLOT" in _a|_b) ;; *) abort '! Invalid active boot slot';; esac
 BOOT_SHA=$(sha256sum "/dev/block/by-name/boot$BOOT_SLOT" | cut -d' ' -f1)
 case "$BOOT_SHA" in
-    a0d3a11eb761dbe63d0175dd4ea597a3d26881c8a3ef264ca2b3fe42d886a5a9|a9fb2b73e43e8e8bb1b7a8456bf772e6729b68c110ed57bf7f2c1d1cf417b981|d866525241e212429beda800854cb3cbc1a4c3c4caea800f683b0225da11c43d|2825eb9593e6593581c1f42ba52faeac1f6a53f1a3aaf94012ccef7a0b8bc272) KERNEL_PENDING=1;;
-    6bec20e4f3ca4ae2dc2d47ed2a55f1f873f6d1f689ccda8ca13ce6081896af64) KERNEL_PENDING=0;;
+    a0d3a11eb761dbe63d0175dd4ea597a3d26881c8a3ef264ca2b3fe42d886a5a9|a9fb2b73e43e8e8bb1b7a8456bf772e6729b68c110ed57bf7f2c1d1cf417b981|d866525241e212429beda800854cb3cbc1a4c3c4caea800f683b0225da11c43d|2825eb9593e6593581c1f42ba52faeac1f6a53f1a3aaf94012ccef7a0b8bc272|6bec20e4f3ca4ae2dc2d47ed2a55f1f873f6d1f689ccda8ca13ce6081896af64|1c64c8521cf45eb48247fb2612553bad32c8b90574603e05f96a7f90123b5cb6) KERNEL_PENDING=1;;
+    db3866e08bb3c1fc787819e4582a2dd0f588dcbf86641d26bff3aa2b88e05f97) KERNEL_PENDING=0;;
     *) abort "! Unsupported active boot SHA-256: $BOOT_SHA";;
 esac
+
+if [ "$KERNEL_PENDING" = 1 ]; then
+    sh "$MODPATH/tools/check-ramoops-region.sh" ||
+        abort '! Ramoops destination is not an available RAM range on this board'
+fi
 
 COMP="$MODPATH/components"
 STOCK="$COMP/tb371fc_stock_charge"
@@ -223,7 +228,7 @@ if [ "$KERNEL_PENDING" = 1 ]; then
     ui_print '- Current boot is a supported previous release'
     ui_print '- The kernel update starts after the module installation commits'
 else
-    ui_print '- Verified v5 boot detected; no automatic write or reboot'
+    ui_print '- Verified v5 ramoops boot detected; no automatic write or reboot'
 fi
 ui_print '- Touch direction and pen icon use events; unsupported Dirac GEQ is hidden safely'
 ui_print '- Dolby DAP and the Lenovo vendor audio calibration remain untouched'
@@ -242,6 +247,6 @@ if [ "$KERNEL_PENDING" = 1 ]; then
     : > "$AUTO_STATE/status.log"
     setsid sh "$AUTO_STATE/runner.sh" </dev/null >>"$AUTO_STATE/status.log" 2>&1 &
     echo "$!" > "$AUTO_STATE/pid"
-    ui_print '- Automatic v5 kernel update queued; it starts after this install commits'
+    ui_print '- Automatic v5 ramoops boot update queued; it starts after this install commits'
     ui_print '- A validated boot write is followed by an automatic reboot'
 fi
