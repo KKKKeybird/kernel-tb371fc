@@ -10,8 +10,8 @@
 
    | 安装提示 | 接下来怎么做 |
    | --- | --- |
-   | `Automatic v5 ramoops boot update queued` | 保持网络连接，等待自动下载、写入和重启。看到自动重启前，先不要自己重启。 |
-   | `Verified v5 ramoops boot detected` | 已经在使用本版带 ramoops 的 v5 启动镜像。安装完成后选择普通「重启」一次，使新版模块生效。 |
+   | `Automatic v5 touch recovery boot update queued` | 保持网络连接，等待自动下载、写入和重启。看到自动重启前，先不要自己重启。 |
+   | `Verified v5 touch recovery boot detected` | 已经在使用本版带触控恢复的 v5 启动镜像。安装完成后选择普通「重启」一次，使新版模块生效。 |
 
 **从 1.4.4 或更早版本升级时，首次必须完整重启。** 已排队更新内核的设备等待自动完整重启。已是本版启动镜像的设备请手动选择普通「重启」。这样会清除旧版留下的全局 APK 挂载。
 

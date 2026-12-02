@@ -41,7 +41,7 @@ done
 slot=${TB371FC_KERNEL_SLOT:-$(getprop ro.boot.slot_suffix)}
 case "$slot" in _a|_b) ;; *) publish failed invalid_slot; exit 1;; esac
 target=${TB371FC_KERNEL_TARGET:-/dev/block/by-name/boot$slot}
-expected=${TB371FC_KERNEL_EXPECTED_SHA:-db3866e08bb3c1fc787819e4582a2dd0f588dcbf86641d26bff3aa2b88e05f97}
+expected=${TB371FC_KERNEL_EXPECTED_SHA:-742809255cee0c56f132b79df25e7712ee62208c32090ddf84fd61113756cc60}
 current=$(sha256sum "$target" | awk '{print $1}')
 if [ "$current" = "$expected" ]; then
     publish already_current "$current"

@@ -5,6 +5,7 @@
  */
 
 #include "nt36xxx.h"
+#include <linux/ratelimit.h>
 
 #define NVT_TOUCH_MP 1
 #define TOUCH_KEY_NUM 0
@@ -308,7 +309,8 @@ int CTP_SPI_READ(struct spi_device *client, void *buf, size_t len)
 		ret = -EIO;
 	}
 
-	memcpy((u8 *)buf + 1, nvt_ts->rbuf + 2, len - 1);
+	if (!ret)
+		memcpy((u8 *)buf + 1, nvt_ts->rbuf + 2, len - 1);
 
 	mutex_unlock(&nvt_ts->xbuf_lock);
 
@@ -463,14 +465,15 @@ int nvt_check_fw_reset_state(u8 check_reset_state)
 	int32_t retry = 0;
 	int32_t retry_max = (check_reset_state == RESET_STATE_INIT) ? 10 : 50;
 
-	nvt_set_page(NVT_MM->EVENT_BUF_ADDR | EVENT_MAP_RESET_COMPLETE);
+	if (nvt_set_page(NVT_MM->EVENT_BUF_ADDR | EVENT_MAP_RESET_COMPLETE))
+		return -EIO;
 
 	while (1) {
 		buf[0] = EVENT_MAP_RESET_COMPLETE;
 		buf[1] = 0x00;
-		CTP_SPI_READ(nvt_ts->client, buf, 6);
+		ret = CTP_SPI_READ(nvt_ts->client, buf, 6);
 
-		if ((buf[1] >= check_reset_state) && (buf[1] <= RESET_STATE_MAX)) {
+		if (!ret && (buf[1] >= check_reset_state) && (buf[1] <= RESET_STATE_MAX)) {
 			ret = 0;
 			break;
 		}
@@ -1496,6 +1499,57 @@ static void nvt_restore_cmd_func(struct work_struct *work)
 }
 
 /* ---- nvt_drm_panel_notifier_callback ---- */
+/* One fixed-size snapshot per controller. Keep high-rate IRQ failures out of
+ * printk; user space can retrieve the totals even after display recovery. */
+static atomic_t nvt_pm_timeouts = ATOMIC_INIT(0);
+static unsigned int nvt_spi_drops, nvt_checksum_drops, nvt_good_frames;
+static unsigned int nvt_empty_frames, nvt_bad_streak, nvt_peak_streak;
+static unsigned int nvt_reload_count, nvt_reload_failures;
+static unsigned long nvt_next_reload;
+static const char *nvt_last_fault = "none", *nvt_last_reload = "none";
+static unsigned long nvt_last_fault_sec;
+static int nvt_last_reload_result;
+static DEFINE_RATELIMIT_STATE(nvt_log_limit, 60 * HZ, 3);
+
+static int nvt_reload_normal_locked(const char *reason)
+{
+	int ret;
+
+	nvt_reload_count++;
+	nvt_last_reload = reason;
+	nvt_ts->fw_update_stat = 0;
+	ret = nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
+	if (!ret)
+		ret = nvt_check_fw_reset_state(NVT_FW_INIT_RESET_STATE);
+	if (ret) {
+		nvt_ts->fw_update_stat = 0;
+		nvt_reload_failures++;
+	}
+	nvt_last_reload_result = ret;
+	if ((ret || strcmp(reason, "resume")) && __ratelimit(&nvt_log_limit))
+		pr_warn("NVT-ts: reload=%s result=%d spi=%u checksum=%u peak=%u\n",
+			reason, ret, nvt_spi_drops, nvt_checksum_drops, nvt_peak_streak);
+	return ret;
+}
+
+static void nvt_bad_frame_locked(const char *reason)
+{
+	if (!bTouchIsAwake || nvt_ts->hw_sleep_check)
+		return;
+	nvt_last_fault = reason;
+	nvt_last_fault_sec = ktime_get_boottime_seconds();
+	if (nvt_bad_streak < UINT_MAX)
+		nvt_bad_streak++;
+	nvt_peak_streak = max(nvt_peak_streak, nvt_bad_streak);
+	if (nvt_bad_streak < 12 ||
+	    (nvt_next_reload && time_before(jiffies, nvt_next_reload)))
+		return;
+	nvt_next_reload = jiffies + 30 * HZ;
+	nvt_bad_streak = 0;
+	if (!nvt_reload_normal_locked(reason))
+		queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
+}
+
 static int nvt_drm_panel_notifier_callback(struct notifier_block *nb,
 					   unsigned long event, void *data)
 {
@@ -1530,11 +1584,13 @@ static int nvt_drm_panel_notifier_callback(struct notifier_block *nb,
 		pr_err("[%s] %s %d: start\n",
 		       "NVT-ts", "nvt_ts_resume", 3189);
 		gpiod_set_raw_value(gpio_to_desc(nvt_ts->reset_gpio_num), 1);
-		if (nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME) == 0)
-			nvt_check_fw_reset_state(NVT_FW_INIT_RESET_STATE);
-		else
-			pr_err("[%s] %s %d: download firmware failed, ignore check fw state\n",
-			       "NVT-ts", "nvt_ts_resume", 3196);
+		nvt_bad_streak = 0;
+		if (nvt_reload_normal_locked("resume") &&
+		    nvt_reload_normal_locked("resume-retry")) {
+			mutex_unlock(&nvt_ts->lock);
+			kb_hid_resume();
+			return NOTIFY_OK;
+		}
 		nvt_irq_enable(true);
 		bTouchIsAwake = 1;
 		mutex_unlock(&nvt_ts->lock);
@@ -2813,6 +2869,8 @@ static int nvt_baseline_open(struct inode *inode, struct file *file)
 			return seq_open(file, &nvt_seq_ops);
 		}
 	}
+	if (bTouchIsAwake && !nvt_reload_normal_locked("diagnostic-exit"))
+		queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
 	mutex_unlock(&nvt_ts->lock);
 	return -EIO;
 }
@@ -2855,6 +2913,8 @@ static int nvt_raw_open(struct inode *inode, struct file *file)
 			return seq_open(file, &nvt_seq_ops);
 		}
 	}
+	if (bTouchIsAwake && !nvt_reload_normal_locked("diagnostic-exit"))
+		queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
 	mutex_unlock(&nvt_ts->lock);
 	return -EIO;
 }
@@ -2897,6 +2957,8 @@ static int nvt_diff_open(struct inode *inode, struct file *file)
 			return seq_open(file, &nvt_seq_ops);
 		}
 	}
+	if (bTouchIsAwake && !nvt_reload_normal_locked("diagnostic-exit"))
+		queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
 	mutex_unlock(&nvt_ts->lock);
 	return -EIO;
 }
@@ -2942,6 +3004,8 @@ static int nvt_pen_diff_open(struct inode *inode, struct file *file)
 			return seq_open(file, &nvt_pen_diff_seq_ops);
 		}
 	}
+	if (bTouchIsAwake && !nvt_reload_normal_locked("diagnostic-exit"))
+		queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
 	mutex_unlock(&nvt_ts->lock);
 	return -EIO;
 }
@@ -2972,6 +3036,36 @@ static const struct file_operations nvt_pen_diff_fops = {
 	.llseek = seq_lseek,
 	.open = nvt_pen_diff_open,
 	.release = seq_release,
+};
+
+static struct proc_dir_entry *nvt_diag_entry;
+
+static int nvt_diag_show(struct seq_file *m, void *unused)
+{
+	if (mutex_lock_interruptible(&nvt_ts->lock))
+		return -ERESTARTSYS;
+	seq_printf(m, "spi_drops=%u checksum_drops=%u pm_timeouts=%d good_frames=%u no_finger_frames=%u\n",
+		   nvt_spi_drops, nvt_checksum_drops, atomic_read(&nvt_pm_timeouts),
+		   nvt_good_frames, nvt_empty_frames);
+	seq_printf(m, "streak=%u peak=%u last_fault=%s last_fault_boottime_sec=%lu\n",
+		   nvt_bad_streak, nvt_peak_streak, nvt_last_fault, nvt_last_fault_sec);
+	seq_printf(m, "reloads=%u failed=%u last_reload=%s result=%d awake=%u fw=0x%02x\n",
+		   nvt_reload_count, nvt_reload_failures, nvt_last_reload,
+		   nvt_last_reload_result, bTouchIsAwake, nvt_ts->fw_ver);
+	mutex_unlock(&nvt_ts->lock);
+	return 0;
+}
+
+static int nvt_diag_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nvt_diag_show, NULL);
+}
+
+static const struct file_operations nvt_diag_fops = {
+	.open = nvt_diag_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
 };
 
 int nvt_extra_proc_init(void)
@@ -3010,6 +3104,7 @@ int nvt_extra_proc_init(void)
 	NVT_PROC_ENTRY("game_mode", &nvt_game_mode_fops, 0x1b6, 1684, 1687, nvt_ts->proc_game_mode);
 	NVT_PROC_ENTRY("support_pen", &nvt_support_pen_fops, 0x1b6, 1692, 1695, nvt_ts->proc_support_pen);
 	NVT_PROC_ENTRY("fw_pen_state", &nvt_get_fw_pen_state_fops, 0x1b4, 1701, 1704, nvt_ts->proc_fw_pen_state);
+	nvt_diag_entry = proc_create("nvt_touch_diagnostics", 0440, NULL, &nvt_diag_fops);
 #undef NVT_PROC_ENTRY
 
 	return 0;
@@ -3043,6 +3138,7 @@ void nvt_extra_proc_deinit(void)
 	NVT_PROC_REMOVE("support_pen", nvt_ts->proc_support_pen);
 	NVT_PROC_REMOVE("fw_pen_state", nvt_ts->proc_fw_pen_state);
 	NVT_PROC_REMOVE("nvt_pen_diff", nvt_ts->proc_pen_diff);
+	NVT_PROC_REMOVE("nvt_touch_diagnostics", nvt_diag_entry);
 #undef NVT_PROC_REMOVE
 }
 
@@ -3064,7 +3160,7 @@ irqreturn_t nvt_ts_work_func(int irq, void *dev_id)
 	 * this IRQ. */
 	if (nvt_ts->hw_sleep_check &&
 	    wait_for_completion_timeout(&nvt_ts->pm_completion, 175) == 0) {
-		(void)0;
+		atomic_inc(&nvt_pm_timeouts);
 		return IRQ_HANDLED;
 	}
 	if (!bTouchIsAwake)
@@ -3073,7 +3169,8 @@ irqreturn_t nvt_ts_work_func(int irq, void *dev_id)
 	mutex_lock(&nvt_ts->lock);
 	ret = CTP_SPI_READ(nvt_ts->client, point_data, sizeof(point_data));
 	if (ret < 0) {
-		(void)0;
+		nvt_spi_drops++;
+		nvt_bad_frame_locked("spi");
 		goto unlock;
 	}
 	nvt_x_error_count++;
@@ -3106,10 +3203,13 @@ irqreturn_t nvt_ts_work_func(int irq, void *dev_id)
 	for (i = 0; i < 64; i++)
 		checksum += point_data[1 + i];
 	if ((u8)(-checksum) != point_data[0x41]) {
-		(void)0;
+		nvt_checksum_drops++;
+		nvt_bad_frame_locked("checksum");
 		goto unlock;
 	}
 
+	nvt_bad_streak = 0;
+	nvt_good_frames++;
 	if (nvt_check_stylus_state(point_data[1] >> 3, point_data) == 0) {
 		if (!bTouchIsAwake) {
 			nvt_ts_wakeup_gesture_report(point_data[1] >> 3, point_data);
@@ -3151,6 +3251,8 @@ irqreturn_t nvt_ts_work_func(int irq, void *dev_id)
 							 ABS_MT_TOUCH_MAJOR, 0);
 				}
 			}
+			if (!count)
+				nvt_empty_frames++;
 			input_report_key(nvt_ts->input_dev, BTN_TOUCH, count > 0);
 			input_sync(nvt_ts->input_dev);
 
@@ -4298,6 +4400,7 @@ static int nvt_selftest_run(void)
 	u8 spi_buf[2] = { 0x00, 0x00 };
 	char mp_node[32];
 	int ret = 0;
+	bool restore_normal = false;
 
 	(void)0;
 	nvt_mp_reset_results();
@@ -4314,6 +4417,7 @@ static int nvt_selftest_run(void)
 		goto out_unlock;
 	}
 
+	restore_normal = true;
 	if (nvt_update_firmware(MP_UPDATE_FIRMWARE_NAME) < 0) {
 		pr_err("[%s] %s %d: update mp firmware failed!\n",
 		       "NVT-ts", "nvt_selftest_open", 2150);
@@ -4333,7 +4437,6 @@ static int nvt_selftest_run(void)
 		snprintf(mp_node, sizeof(mp_node), "novatek-mp-criteria-%04X",
 			 nvt_ts->nvt_pid);
 		if (nvt_mp_parse_dt(np, mp_node)) {
-			nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
 			pr_err("[%s] %s %d: mp parse device tree failed!\n",
 			       "NVT-ts", "nvt_selftest_open", 2185);
 			ret = -EINVAL;
@@ -4553,9 +4656,13 @@ static int nvt_selftest_run(void)
 			nvt_mp_limit_open_p, nvt_mp_limit_open_n);
 	}
 
-	nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
-
 out_unlock:
+	if (restore_normal) {
+		if (nvt_reload_normal_locked("selftest-exit"))
+			ret = -EIO;
+		else
+			queue_work(nvt_fwu_wq, &nvt_restore_cmd_work);
+	}
 	mutex_unlock(&nvt_ts->lock);
 	nvt_mp_test_result_printed = 0;
 	(void)0;

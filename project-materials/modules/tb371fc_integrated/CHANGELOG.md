@@ -1,3 +1,17 @@
+# 1.4.7
+
+- 修正 NT36532 唤醒就绪判定和诊断模式异常退出。连续 12 帧 SPI 读取或校验失败会尝试重载固件，自动重载间隔至少 30 秒。
+- `/proc/nvt_touch_diagnostics` 提供固定大小的状态和累计计数，可用 root 读取。新增的恢复摘要每分钟最多输出 3 条。
+- 实机验证了正常启动、息屏唤醒、手指和笔尖输入。原故障未复现，自动坏帧恢复分支尚未实机验证。
+- 保留 1.4.6 的 ramoops 崩溃留痕。已刷同一测试 boot 的设备只需安装模块并普通重启。
+
+## 安装
+
+1. 在「电池保护」选择 **正常充满**，通过 BakaSU 订阅更新。
+2. 显示 `Automatic v5 touch recovery boot update queued` 时保持联网并等待自动重启。显示 `Verified v5 touch recovery boot detected` 时手动普通重启。
+
+[完整安装与排查指南](https://github.com/KKKKeybird/kernel-tb371fc/blob/main/project-materials/modules/tb371fc_integrated/README.md)
+
 # 1.4.6
 
 - 修复内核崩溃留痕。沿用 v5 内核和 ramdisk，将 ramoops 迁到实测可跨暖复位保留的 2 MiB，并启用暖复位。

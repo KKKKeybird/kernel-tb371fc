@@ -2,11 +2,11 @@
 set -eu
 
 M=${0%/*}
-STATE=/data/adb/tb371fc-integrated/kernel-v5-ramoops
+STATE=/data/adb/tb371fc-integrated/kernel-v5-touch
 PAYLOAD="$STATE/boot.img"
-URL=https://github.com/KKKKeybird/kernel-tb371fc/releases/download/module-integrated-v1.4.6/TB371FC-R8-boot-v5-ramoops.img
+URL=https://github.com/KKKKeybird/kernel-tb371fc/releases/download/module-integrated-v1.4.7/TB371FC-R8-boot-v5-touch-recovery.img
 BB=/data/adb/ksu/bin/busybox
-TARGET_SHA=db3866e08bb3c1fc787819e4582a2dd0f588dcbf86641d26bff3aa2b88e05f97
+TARGET_SHA=742809255cee0c56f132b79df25e7712ee62208c32090ddf84fd61113756cc60
 CONFIRM="$STATE/confirm-action"
 BACKUPS=/sdcard/TB371FC-Kernel-Backups
 LOCK=/dev/tb371fc-kernel-updater.lock
@@ -15,7 +15,7 @@ fail() { echo "错误：$*"; exit 1; }
 hash() { local result; result=$(sha256sum "$1") || return; echo "${result%% *}"; }
 supported_base() {
   case "$1" in
-    a0d3a11eb761dbe63d0175dd4ea597a3d26881c8a3ef264ca2b3fe42d886a5a9|a9fb2b73e43e8e8bb1b7a8456bf772e6729b68c110ed57bf7f2c1d1cf417b981|d866525241e212429beda800854cb3cbc1a4c3c4caea800f683b0225da11c43d|2825eb9593e6593581c1f42ba52faeac1f6a53f1a3aaf94012ccef7a0b8bc272|6bec20e4f3ca4ae2dc2d47ed2a55f1f873f6d1f689ccda8ca13ce6081896af64|1c64c8521cf45eb48247fb2612553bad32c8b90574603e05f96a7f90123b5cb6) return 0;;
+    a0d3a11eb761dbe63d0175dd4ea597a3d26881c8a3ef264ca2b3fe42d886a5a9|a9fb2b73e43e8e8bb1b7a8456bf772e6729b68c110ed57bf7f2c1d1cf417b981|d866525241e212429beda800854cb3cbc1a4c3c4caea800f683b0225da11c43d|2825eb9593e6593581c1f42ba52faeac1f6a53f1a3aaf94012ccef7a0b8bc272|6bec20e4f3ca4ae2dc2d47ed2a55f1f873f6d1f689ccda8ca13ce6081896af64|1c64c8521cf45eb48247fb2612553bad32c8b90574603e05f96a7f90123b5cb6|db3866e08bb3c1fc787819e4582a2dd0f588dcbf86641d26bff3aa2b88e05f97) return 0;;
     *) return 1;;
   esac
 }
@@ -83,7 +83,7 @@ fi
 rm -f "$CONFIRM"
 
 if [ "$operation" = install ]; then
-  sh "$M/../../tools/check-ramoops-region.sh" ||
+  sh "$M/../../tools/check-ramoops-region.sh" "$current" ||
     fail "本机没有可用的 ramoops 预留区"
   if [ ! -f "$PAYLOAD" ] || [ "$(hash "$PAYLOAD")" != "$TARGET_SHA" ]; then
     [ -x "$BB" ] || fail "缺少 BakaSU BusyBox"
