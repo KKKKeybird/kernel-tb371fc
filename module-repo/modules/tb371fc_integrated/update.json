@@ -1,6 +1,6 @@
 {
-  "version": "1.4.6",
-  "versionCode": 147,
-  "zipUrl": "https://github.com/KKKKeybird/kernel-tb371fc/releases/download/module-integrated-v1.4.6/TB371FC-Integrated-v1.4.6.zip",
+  "version": "1.4.7",
+  "versionCode": 148,
+  "zipUrl": "https://github.com/KKKKeybird/kernel-tb371fc/releases/download/module-integrated-v1.4.7/TB371FC-Integrated-v1.4.7.zip",
   "changelog": "https://raw.githubusercontent.com/KKKKeybird/kernel-tb371fc/main/project-materials/modules/tb371fc_integrated/CHANGELOG.md"
 }
